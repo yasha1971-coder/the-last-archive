@@ -10,6 +10,7 @@ import { Pool } from "./pool.js";
 import { Genome, GenomeMap, basesHtml, jumpHtml, scanHtml, prepHtml } from "./genome.js";
 import { DECODER_CSS } from "./archive.js";
 import { CrystalData, CrystalView, crystalHtml, allHtml, CRYSTAL_FOOT, crystalHw } from "./crystal.js";
+import { isTouch, TouchControls, TOUCH_CSS } from "./touch.js";
 
 const S = Object.assign({ codec: "ACEAPEX", quality: "high", overloadFx: true, sens: 1, volume: 0.7 }, JSON.parse(localStorage.getItem("la2.settings") || "{}"));
 const save = () => localStorage.setItem("la2.settings", JSON.stringify(S));
@@ -26,22 +27,32 @@ function unraw(id) {
   return out.subarray(0, o);
 }
 
+// Site build (phones, GitHub Pages): the data are separate files next to the page, fetched straight into bytes - no text,
+// no second copy. Single-file build: the bytes are embedded (unraw). The same code serves both.
+const DATA_FILE = { "archive-data": "data/world.bin", "chr1-data": "data/chr1.aet", "route-data": "data/world1.zst" };
+async function bytesOf(id) {
+  const el = document.getElementById(id); if (el && el.textContent.length) return unraw(id);
+  const r = await fetch(DATA_FILE[id]); if (!r.ok) throw new Error(`${DATA_FILE[id]}: ${r.status}`); return new Uint8Array(await r.arrayBuffer());
+}
+
 async function boot() {
   const M = await LA2();
-  const blob = unraw("archive-data");
+  const blob = await bytesOf("archive-data");
   const A = new Archive(M, blob); let fx = null, game;
   try { fx = new FX(document.getElementById("view")); game = new Game(fx, A, S); }
   catch (e) {                                                                     // no WebGL2: the measurements still work, the 3D parts say why they do not
     game = { paused: true, started: false, surge: 0, place: null, update() {}, enter() {}, noGL: true };
     for (const id of ["b-play"]) document.getElementById(id).style.display = "none";
     ui.set("noglnote", "WebGL2 is not available in this browser: the game and the Portal Duel need it. Benchmark, Stress Test and Genome Jump work."); }
-  window.__LA2 = { A, game, S };                                                   // test hook (headless checks)
+  window.__LA2 = { A, game, S };
+  { const st = document.createElement("style"); st.textContent = TOUCH_CSS; document.head.appendChild(st); }
+  const touch = isTouch() && fx ? new TouchControls(game, () => { game.paused = true; game.started = true; ui.show("pause"); }) : null; window.__LA2.touch = !!touch;                                                   // test hook (headless checks)
   if (fx) fx.setQuality(S.quality); setVolume(S.volume);
   const pc = (n) => (100 * n / A.meta.sizes.raw).toFixed(1) + " %";
   ui.set("sizes", `One archive, three decoders: ACEAPEX ${mb(A.axLen)} (${pc(A.axLen)}) · zstd ${mb(A.zLen)} (${pc(A.zLen)}) · LZ4HC ${mb(A.lLen)} (${pc(A.lLen)}) — of ${mb(A.meta.sizes.raw)} of world data`);
   if (fx) game.enter("hub"); ui.set("hwline", hwLine()); ui.show("menu"); document.getElementById("loading").remove();
 
-  const play = () => { initAudio(); ui.hideAll(); ui.hud(true); game.paused = false; document.getElementById("view").requestPointerLock?.(); };
+  const play = () => { initAudio(); ui.hideAll(); ui.hud(true); game.paused = false; if (!touch) document.getElementById("view").requestPointerLock?.(); };   // touch: no pointer lock (it freezes pointer coordinates)
   const on = (id, f) => document.getElementById(id).addEventListener("click", f);
   on("b-play", play); on("b-resume", play);
   on("b-settings", () => { syncSettings(); ui.show("settings"); }); on("b-psettings", () => { syncSettings(); ui.show("settings"); });
@@ -76,7 +87,7 @@ async function boot() {
   let genome = null, gmap = null, fullMs = 0, lastJump = null, scanRes = null, hl = null, auto = null;
   const gpos = document.getElementById("g-pos"), gwin = document.getElementById("g-win");
   async function getGenome() { if (!genome) { ui.set("g-out", "<p>Opening the chromosome archive…</p>"); await new Promise(r => setTimeout(r, 20));
-      const b = unraw("chr1-data"); if (!b.length) throw new Error("this build has no chromosome inside");
+      const b = await bytesOf("chr1-data"); if (!b.length) throw new Error("this build has no chromosome inside");
       const g = new Genome(M, b); window.__LA2.genome = g;
       ui.set("g-out", `<p>Building the chromosome map: decoding all ${g.blocks.toLocaleString("en")} blocks once…</p>`); await new Promise(r => setTimeout(r, 30));
       window.__LA2.measuring = true; g.prep(); window.__LA2.measuring = false; ui.set("g-prep", prepHtml(g));
@@ -117,7 +128,7 @@ async function boot() {
   for (const b of document.querySelectorAll("#genome .back")) b.addEventListener("click", () => { stopAuto(); if (gmap) gmap.stop(); });
   let cd = null, cv = null;
   async function getCrystal() { if (!cd) { ui.set("c-info", "<p>Opening the crystal: checking every block by sha256…</p>"); await new Promise(r => setTimeout(r, 20));
-      window.__LA2.measuring = true; cd = new CrystalData(M, A, unraw("route-data")); window.__LA2.measuring = false; window.__LA2.crystal = cd;
+      window.__LA2.measuring = true; cd = new CrystalData(M, A, await bytesOf("route-data")); window.__LA2.measuring = false; window.__LA2.crystal = cd;
       if (fx) { try { cv = new CrystalView(document.getElementById("c-view"), cd, (k) => crystalJump(k)); window.__LA2.crystalView = cv; } catch (e) { cv = null; } }
       if (!cv) document.getElementById("c-view").style.display = "none";
       ui.set("c-info", crystalHtml(cd, null)); ui.set("c-foot", CRYSTAL_FOOT + "<br>" + crystalHw()); } return cd; }

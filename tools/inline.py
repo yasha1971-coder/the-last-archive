@@ -4,7 +4,7 @@ Binary data is embedded as raw bytes, not base64: the page is declared windows-1
 four bytes are escaped - 00 (the parser replaces it), 0D (newline normalisation), 3C ('<', could end the script) and 01
 (the escape byte itself) - as 01 followed by byte+0x40. Every other byte of the page is ASCII: non-ASCII characters are
 written as \\uXXXX in scripts and &#x...; in HTML, so the declared charset cannot change them.
-  inline.py tpl wasm data game out [--chr1 file] [--route file]"""
+  inline.py tpl wasm data game out [--chr1 file] [--route file] [--site 1]"""
 import sys, os, html, re
 a = sys.argv[1:]; opt = {}
 while len(a) > 5 and a[-2].startswith('--'): opt[a[-2]] = a[-1]; a = a[:-2]
@@ -22,6 +22,8 @@ lic = [('ACEAPEX', os.path.expanduser('~/pubrepo/LICENSE')), ('three.js', 'node_
 h = h.replace('/*__LICENSES__*/', html.escape('\n\n'.join(f'== {n} ==\n' + open(p, encoding='utf-8').read() for n, p in lic)), 1)
 parts = {'/*__WASM__*/': js_ascii(esc(open(wasm, encoding='utf-8').read())).encode(), '/*__GAME__*/': js_ascii(esc(open(game, encoding='utf-8').read())).encode(),
          '/*__DATA__*/': raw(data), '/*__CHR1__*/': raw(opt.get('--chr1')), '/*__ROUTE__*/': raw(opt.get('--route'))}
+if opt.get('--site'):   # site build: no embedded data, the page fetches data/*.bin|aet|zst next to it
+    for k in ('/*__DATA__*/', '/*__CHR1__*/', '/*__ROUTE__*/'): parts[k] = b''
 # split the template at the markers; HTML text -> ASCII, parts inserted as bytes
 pat = re.compile('|'.join(re.escape(k) for k in parts)); o = bytearray(); pos = 0
 for m in pat.finditer(h): o += html_ascii(h[pos:m.start()]).encode('ascii'); o += parts[m.group()]; pos = m.end()

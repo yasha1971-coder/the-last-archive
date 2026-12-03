@@ -26,3 +26,6 @@ gcc -O2 -I"$ACEAPEX/c" -I"$ZSTD/lib" -o build/zs1 tools/zs1.c "$ACEAPEX/c/aceape
 ./build/zs1 build/out/ax.bin build/out/world1.zst
 G=""; [ -f build/out/chr1.aet ] && G="--chr1 build/out/chr1.aet"                 # GENOME JUMP: the shipped chr1.aet (see README)
 python3 tools/inline.py web/index.html build/la2_wasm.js build/out/la2_data.bin build/game.js TheLastArchive.html $G --route build/out/world1.zst
+# site build (phones, GitHub Pages): the same page without embedded data + the data files next to it
+mkdir -p site/data && python3 tools/inline.py web/index.html build/la2_wasm.js build/out/la2_data.bin build/game.js site/index.html --site 1
+cp build/out/la2_data.bin site/data/world.bin && cp build/out/world1.zst site/data/world1.zst && { [ -f build/out/chr1.aet ] && cp build/out/chr1.aet site/data/chr1.aet || true; }

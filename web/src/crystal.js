@@ -45,7 +45,7 @@ function label(text, color) {
 export class CrystalView {
   constructor(canvas, D, onPick) {
     this.D = D; this.c = canvas; this.onPick = onPick; const nb = D.nb;
-    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    const r = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); r.setPixelRatio(Math.min(matchMedia("(pointer: coarse)").matches ? 1.5 : 2, window.devicePixelRatio || 1));   /* phones: lighter */
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
     const S = this.scene = new THREE.Scene(); S.background = new THREE.Color(0x05080d); S.fog = new THREE.Fog(0x05080d, 40, 90);
     this.cam = new THREE.OrthographicCamera(-20, 20, 10, -10, 0.1, 200); this.orbit = 0;
@@ -122,7 +122,7 @@ export class CrystalView {
     const now = performance.now(), dt = Math.min(0.05, (now - this.last) / 1000); this.last = now; this.t += dt;
     const w = this.c.clientWidth, h = this.c.clientHeight; if (!w) return;
     if (this.c.width !== Math.round(w * this.renderer.getPixelRatio())) { this.renderer.setSize(w, h, false); this.comp.setSize(w, h); }
-    const asp = w / h, half = 10.2; this.cam.left = -half * asp; this.cam.right = half * asp; this.cam.top = half; this.cam.bottom = -half; this.cam.updateProjectionMatrix();
+    const asp = w / h, half = Math.max(10.2, 21.5 / asp);   /* narrow (phone) screens: fit the width, both islands stay in view */ this.cam.left = -half * asp; this.cam.right = half * asp; this.cam.top = half; this.cam.bottom = -half; this.cam.updateProjectionMatrix();
     this.orbit = Math.sin(this.t * 0.12) * 0.22; const R = 40; this.cam.position.set(Math.sin(0.0 + this.orbit) * R, 30, Math.cos(this.orbit) * R); this.cam.lookAt(0, 3.0, 0);
     this.crystal.rotation.y += dt * 0.25; this.cedges.rotation.y = this.crystal.rotation.y; this.clew.rotation.y += dt * 0.8; this.clew.rotation.x += dt * 0.3;
     this.rim.intensity = 50 + 25 * Math.sin(this.t * 2);
