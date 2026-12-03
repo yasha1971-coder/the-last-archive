@@ -90,7 +90,7 @@ export class CrystalView {
     this.dummy = new THREE.Object3D(); this.layout();
     // picking
     this.ray = new THREE.Raycaster(); canvas.onpointerdown = (e) => { const k = this.pick(e); if (k >= 0) onPick(k); };
-    canvas.onpointermove = (e) => { const k = this.pick(e); this.hover = k; };
+    canvas.onpointermove = (e) => { const k = this.pick(e); this.hover = k; }; canvas.onpointerleave = () => { this.hover = -1; };
   }
   slotPos(x0, k, y = 0) { const row = Math.floor(k / G), col0 = k % G, col = row % 2 ? G - 1 - col0 : col0;   // serpentine: the thread runs continuously
     return new THREE.Vector3(x0 + (col - (G - 1) / 2) * PITCH, y, (row - (G - 1) / 2) * PITCH); }

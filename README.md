@@ -78,7 +78,7 @@ Pinned toolchain — any other version may produce other bytes:
 npm install    # three 0.170.0, esbuild 0.24.0
 ACEAPEX=<aceapex@8ae26bf> ZSTD=<zstd-1.5.7> LZ4=<lz4-1.10.0> bash build.sh    # writes TheLastArchive.html
 sha256sum TheLastArchive.html
-# expected: f6f64cac9f968021d2b8f5c5a42b8960cf9db75ca029dcdfc593fef682f9f982  (88 253 673 B)
+# expected: 9774ca73c9317ebb2ec218f7de92d36f810281d74607904ceda9b1af919caa36  (88 253 827 B)
 ```
 
 ## Credits and licenses

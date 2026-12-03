@@ -25,7 +25,7 @@ export class Game {
     this.fx = fx; this.A = archive; this.S = settings; this.keys = new Set(); this.down = {}; this.mouse = { dx: 0, dy: 0, fire: false, shield: false };
     this.yaw = 0; this.pitch = 0; this.pos = new THREE.Vector2(); this.hp = 100; this.energy = 100; this.t = 0; this.frameMs = 16.7; this.slowFrames = 0;
     this.texCache = {}; this.places = {}; this.tunnel = null; this.paused = true; this.hurt = 0; this.overload = 0; this.surge = 0;
-    this.droneGeo = null; this.batch = null; this.stats = { slow: 0 };
+    this.droneGeo = null; this.batch = null; this.stats = { slow: 0, frames: 0 };
     addEventListener("keydown", e => this.key(e, true)); addEventListener("keyup", e => this.key(e, false));
     addEventListener("mousemove", e => { if (document.pointerLockElement) { this.mouse.dx += e.movementX; this.mouse.dy += e.movementY; } });
     addEventListener("mousedown", e => { if (!document.pointerLockElement) return; if (e.button === 0) this.mouse.fire = true; if (e.button === 2) this.mouse.shield = true; });
@@ -279,7 +279,7 @@ export class Game {
     const L = this.A.log, by = {}; for (const r of L) { const b = by[r.codec] = by[r.codec] || { n: 0, ms: 0, bytes: 0, read: 0 }; b.n++; b.ms += r.ms; b.bytes += r.bytes; b.read += r.read; }
     const rows = Object.entries(by).map(([c, b]) => `<tr><td>${c}</td><td>${b.n}</td><td>${mb(b.read)}</td><td>${mb(b.bytes)}</td><td>${b.ms.toFixed(1)} ms</td></tr>`).join("");
     setTimeout(() => { this.paused = true; document.exitPointerLock?.(); ui.set("endstats", `<table class="bench"><tr><th>Decoder</th><th>Restores</th><th>Read</th><th>Restored</th><th>Decode time</th></tr>${rows}</table>
-      <p class="verdict">Every chunk of every world came out of one archive and was checked against its sha256 (${L.filter(r => r.ok).length}/${L.length}). Frames over 20 ms during play: ${this.stats.slow}.</p><p><small>${hwLine()}</small></p>`); ui.show("ending"); }, 6000);
+      <p class="verdict">Every chunk of every world came out of one archive and was checked against its sha256 (${L.filter(r => r.ok).length}/${L.length}). Frames over 20 ms during play: ${this.stats.slow.toLocaleString("en")} of ${this.stats.frames.toLocaleString("en")} (${(100 * this.stats.slow / Math.max(1, this.stats.frames)).toFixed(0)} %).</p><p><small>${hwLine()}</small></p>`); ui.show("ending"); }, 6000);
   }
 
   // ---------------- combat ----------------
@@ -329,7 +329,7 @@ export class Game {
 
   // ---------------- frame ----------------
   update(dtReal) {
-    const dt = Math.min(dtReal, 0.05), dtv = Math.min(dtReal, 0.25); this.dtv = dtv;   /* dtv: visual clocks keep real time on slow machines */ this.t += dt; this.frameMs += (dtReal * 1000 - this.frameMs) * 0.1; if (dtReal > 0.020) this.stats.slow++;
+    const dt = Math.min(dtReal, 0.05), dtv = Math.min(dtReal, 0.25); this.dtv = dtv;   /* dtv: visual clocks keep real time on slow machines */ this.t += dt; this.frameMs += (dtReal * 1000 - this.frameMs) * 0.1; this.stats.frames++; if (dtReal > 0.020) this.stats.slow++;
     const P = this.place; if (!P) return;
     if (!this.paused && !this.tunnel) {
       const sens = 0.0022 * this.S.sens; this.yaw -= this.mouse.dx * sens; this.pitch = Math.max(-1.3, Math.min(1.3, this.pitch - this.mouse.dy * sens));
@@ -359,7 +359,7 @@ export class Game {
       G.uTunnel.value = T.t < 0.6 ? T.t / 0.6 : Math.max(0, 1 - (T.t - 0.6) / 0.5); if (T.t > 1.1) { this.tunnel = null; G.uTunnel.value = 0; } }
     // Archive Overload: restore flow and frame stability drive the glitch (cosmetic, can be switched off)
     const flow = this.A.flowMBs(); this.surge = Math.max(0, this.surge - dt * 0.8);
-    const stab = Math.max(0, Math.min(1, 1 - (this.frameMs - 17) / 33)), want = Math.min(1, Math.max(0, (flow - 25) / 150) * 0.7 + Math.min(0.25, Math.max(0, (this.frameMs - 40) / 120)) + this.surge * 0.6);   // frame time alone never fills it
+    const stab = Math.max(0, Math.min(1, 1 - (this.frameMs - 17) / 33)), want = Math.min(1, Math.max(0, (flow - 25) / 150) * 0.7 + this.surge * 0.6);   // restores only: a slow GPU must not blur the picture
     this.overload += (want - this.overload) * dt * 3; G.uOverload.value = this.S.overloadFx ? this.overload : 0;
     this.hurt = Math.max(0, this.hurt - dt * 2); G.uHurt.value = this.hurt;
     ui.bar("flowbar", flow / 200); ui.set("flowtxt", `${flow.toFixed(0)} MB/s`); ui.bar("stabbar", stab); ui.set("stabtxt", `${this.frameMs.toFixed(1)} ms`);
