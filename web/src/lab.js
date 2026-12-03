@@ -10,13 +10,15 @@ import { mb, fmtMs, hwLine } from "./ui.js";
 import { sfx } from "./audio.js";
 
 const med = (a) => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
-const timed = (A, list, codec, reps) => { const t0 = performance.now(); for (let r = 0; r < reps; r++) for (const c of list) A.restore(c, codec, false); return (performance.now() - t0) / reps; };
+// at least `reps` loops AND at least 5 ms per sample: coarse browser timers (Safari ~1/3 ms) would round short loops to 0
+const timed = (A, list, codec, reps) => { let n = 0, el = 0; const t0 = performance.now();
+  while (n < reps || el < 5) { for (const c of list) A.restore(c, codec, false); n++; el = performance.now() - t0; } return el / n; };
 // one line the player takes home: who is fastest, who is smallest, at what price
 export function verdictLine(times, sizes) {
   const ds = Object.keys(times), fast = ds.reduce((a, b) => times[b] < times[a] ? b : a), small = ds.reduce((a, b) => sizes[b] < sizes[a] ? b : a);
   const slow = ds.reduce((a, b) => times[b] > times[a] ? b : a), x = (v) => v.toFixed(1) + "×";
   const c = (d) => `<b style="color:${DECODER_CSS[d]}">${d}</b>`;
-  if (fast === small) return `${c(fast)} is both the fastest and the smallest in this run.`;
+  if (fast === small) return ds.length === 2 ? `${c(fast)} is both faster and smaller than ${ds.find(d => d !== fast)} in this run.` : `${c(fast)} is both the fastest and the smallest in this run.`;
   return `${c(fast)}: fastest in this run — ${x(times[slow] / Math.max(times[fast], 1e-4))} faster than ${slow} — but its archive is ${x(sizes[fast] / sizes[small])} larger. ${c(small)}: smallest archive, ${x(times[small] / Math.max(times[fast], 1e-4))} slower to restore.`;
 }
 export const SCENES = { city: "The Forgotten City", forest: "The Frozen Forest", reactor: "The Reactor", heart: "The Heart of the Archive" };

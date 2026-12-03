@@ -13,9 +13,10 @@ export const ui = {
 };
 // where the numbers come from: the machine running this page (the browser does not reveal the CPU model)
 export function hwLine() {
-  const ua = navigator.userAgent, os = /Windows/.test(ua) ? "Windows" : /Mac OS/.test(ua) ? "macOS" : /Android/.test(ua) ? "Android" : /Linux/.test(ua) ? "Linux" : "this OS";
+  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || /Mac OS/.test(ua) && navigator.maxTouchPoints > 1;   /* iPhone/iPad Safari often says "Mac" */
+  const os = ios ? "iOS / iPadOS" : /Windows/.test(ua) ? "Windows" : /Mac OS/.test(ua) ? "macOS" : /Android/.test(ua) ? "Android" : /Linux/.test(ua) ? "Linux" : "this OS";
   const br = /Edg\//.test(ua) ? "Edge" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "this browser";
-  return `All numbers are measured live on this machine (${navigator.hardwareConcurrency || "?"} logical cores, ${os}, ${br}; decoders on one core). Run the benchmark on your machine for your own numbers.`;
+  return `All numbers are measured live on this device (${navigator.hardwareConcurrency || "?"} logical cores, ${os}, ${br}; decoders on one core). Run the benchmark on your machine for your own numbers.`;
 }
 export const mb = (b) => (b / 1e6).toFixed(b < 1e7 ? 2 : 1) + " MB";
 export const fmtMs = (m) => m < 10 ? m.toFixed(2) + " ms" : m.toFixed(1) + " ms";

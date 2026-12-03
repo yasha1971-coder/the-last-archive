@@ -14,7 +14,10 @@ export async function runBenchmark(archive, progress) {
   const forest = archive.chunks.filter(c => c.fragment === "forest" && c.kind === "mesh" && c.center).sort((a, b) => (a.center[1] - b.center[1]) || (a.center[0] - b.center[0]));
   const res = {}; let bad = 0, step = 0; const steps = CODECS.length * 3;
   const verify = (list, codec) => { for (const c of list) if (archive.restore(c, codec, true).rec.ok === false) bad++; };
-  const timed = (list, codec, reps) => { const t0 = performance.now(); for (let r = 0; r < reps; r++) for (const c of list) archive.restore(c, codec, false); return (performance.now() - t0) / reps; };
+  // each sample loops at least `reps` times AND at least 20 ms: browser timers are coarse (Safari ~1/3 ms, others ~0.1 ms),
+  // a loop shorter than a few ticks would read as 0
+  const timed = (list, codec, reps) => { let n = 0, el = 0; const t0 = performance.now();
+    while (n < reps || el < 20) { for (const c of list) archive.restore(c, codec, false); n++; el = performance.now() - t0; } return el / n; };
   for (const codec of CODECS) {
     const r = res[codec] = {};
     verify(city, codec); r.A = med([1, 2, 3, 4, 5].map(() => timed(city, codec, 3))); r.Aread = city.reduce((s, c) => s + archive.readBytes(c, codec), 0); progress(++step / steps); await tick();
@@ -29,7 +32,7 @@ export async function runBenchmark(archive, progress) {
     <td>${fmtMs(res[c].B)}<br><small>read ${mb(res[c].Bread)}</small></td><td>${fmtMs(res[c].C)}<br><small>worst cell ${fmtMs(res[c].Cworst)}</small></td></tr>`).join("");
   const smallest = CODECS.reduce((x, y) => size[y] < size[x] ? y : x);
   const line = (k, label) => { const f = best(k), s = worst(k); return `${label}: fastest <b>${f}</b>, ${(res[s][k] / Math.max(res[f][k], 1e-4)).toFixed(1)}× faster than ${s}`; };
-  const verdict = `On this computer, in this browser (one core). ${line("A", "Teleport")}; ${line("B", "single object")}; ${line("C", "fly-through")}.
+  const verdict = `On this device, in this browser (one core). ${line("A", "Teleport")}; ${line("B", "single object")}; ${line("C", "fly-through")}.
     Smallest archive: <b>${smallest}</b> (${mb(size[smallest])}) — a trade-off, not a winner-takes-all.
     ${bad ? `<span class="bad">${bad} chunk(s) failed sha256.</span>` : "Every restored chunk matched its sha256."}<br>${verdictLine(Object.fromEntries(CODECS.map(c => [c, res[c].A])), size)}`;
   return { html: `<table class="bench"><tr><th>Decoder</th><th>Archive size</th><th>A · Teleport<br><small>whole City, ${city.length} chunks</small></th>

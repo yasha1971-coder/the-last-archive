@@ -27,9 +27,9 @@ export class CrystalData {                       // measurements: no WebGL neede
   }
   len(k) { return Math.min(this.bs, this.raw - k * this.bs); }
   // one block: averaged over 24 blocks spread from k (repeating one block would time the decoder's cache), decode only
-  blockUs(k) { const M = this.M, reps = 24, t0 = performance.now();
-    for (let j = 0; j < reps; j++) { const b = (k + j * 37) % this.nb, n = this.len(b); if (M._ax_region(this.buf, b * this.bs, n) !== n) throw new Error("block failed"); }
-    return (performance.now() - t0) / reps * 1000; }
+  blockUs(k) { const M = this.M, t0 = performance.now(); let j = 0, el = 0;     // >= 24 blocks and >= 10 ms (coarse timers)
+    while (j < 24 || el < 10) { const b = (k + j * 37) % this.nb, n = this.len(b); if (M._ax_region(this.buf, b * this.bs, n) !== n) throw new Error("block failed"); j++; el = performance.now() - t0; }
+    this.lastReps = j; return el / j * 1000; }
   routeMs(k) { const upto = Math.min(this.raw, (k + 1) * this.bs), t0 = performance.now(), r = this.M._zs1_stream(upto), ms = performance.now() - t0;
     if (r < upto) throw new Error("zstd route failed"); this.lastDone = r; return ms; }   // r: bytes really decoded (1 MiB steps)
   allAceMs() { const M = this.M, t0 = performance.now(); for (let k = 0; k < this.nb; k++) M._ax_region(this.buf, k * this.bs, this.len(k)); return performance.now() - t0; }
@@ -145,7 +145,7 @@ export function crystalHtml(D, r) {
   const ratio = r.zMs * 1000 / r.aceUs;
   return `<p>Block <b>${r.k}</b> · address <b>${"0x" + (r.k * D.bs).toString(16).toUpperCase()}</b> · ${(D.comp[r.k] / 1024).toFixed(1)} KiB compressed → ${(D.len(r.k) / 1024).toFixed(0)} KiB · sha256 ${D.sha[r.k]}…</p>
     <table class="bench"><tr><th>To reach this block</th><th>decoded</th><th>time</th></tr>
-    <tr><td style="color:#9fe8ff">ACEAPEX — open it by its coordinate</td><td>${(D.len(r.k) / 1024).toFixed(0)} KiB (1 block)</td><td><b>${fmt(r.aceUs)}</b> <small>(avg of 24 blocks)</small></td></tr>
+    <tr><td style="color:#9fe8ff">ACEAPEX — open it by its coordinate</td><td>${(D.len(r.k) / 1024).toFixed(0)} KiB (1 block)</td><td><b>${fmt(r.aceUs)}</b> <small>(avg of ${D.lastReps} blocks)</small></td></tr>
     <tr><td style="color:#ffb35a">zstd, one stream — walk the route from byte 0</td><td>${(r.zDone / 1e6).toFixed(1)} MB <small>(from byte 0, in 1 MiB steps)</small></td><td><b>${fmt(r.zMs * 1000)}</b></td></tr></table>
     <p class="verdict">A route has to be walked; coordinates are simply opened — here the walk costs <b>${ratio.toFixed(0)}×</b> the opening.
     Replay slowed ×${r.F.toFixed(0)} for both sides${r.capped ? ` (the route is cut to ${CAP_MS / 1000} s on screen; measured above)` : ""}.</p>`;
