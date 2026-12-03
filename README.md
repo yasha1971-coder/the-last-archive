@@ -2,7 +2,7 @@
 
 *You don't load the world. The Archive returns it to you.*
 
-A short sci-fi game and a compression lab in one HTML file (double-click, works offline, no install). Every world —
+A short sci-fi game and a compression lab in one HTML file (88 MB; double-click, works offline, no install). Every world —
 geometry and textures, 41 MB — lives in one compressed archive inside the page. The Archive restores only the chunks you
 approach, the game checks each against its sha256, and the GPU assembles them out of light; chunks you leave fold away.
 The same chunks are packed three ways, and you can switch the decoder at any time (**M**): ACEAPEX, zstd, LZ4HC.
@@ -21,6 +21,11 @@ Demo written by the author of ACEAPEX. Prepared with AI (Claude) and checked by 
 - **Archive Lab**: Portal Duel (one scene restored by two decoders, per-chunk timings measured, replayed on two pedestals slowed
   by a stated factor; [R] replays at real speed), Stress Test (fragments requested at once → frames dropped at 60 Hz), chests
   whose volume is each archive's size.
+- **The Crystal**: route vs coordinates. The world's ACEAPEX archive as 157 independent 256 KiB blocks (each tile's
+  thickness is its real compressed size) packed in a crystal; the same world as one zstd frame is a thread that can only be
+  decoded from the start. Click a cell: one ACEAPEX block vs the zstd stream from byte 0 to that block, both measured live
+  and replayed slowed by one stated factor. "Unfold all" draws the blocks leaving together - the format's independence, a
+  picture, not a measurement (decoding on this page runs on one CPU thread).
 - **Genome Jump**: human chr1 (UCSC hg38, 254 MB FASTA) in one ACEAPEX archive (59.7 MB) inside the page. Opening it
   streams all 3 875 blocks once and draws the chromosome: GC content of each 64 KiB block, N gaps, soft-masked repeats.
   Click or drag anywhere (or type `chr1:start-end`): only the blocks under the window are decoded and light up. Each jump
@@ -53,6 +58,10 @@ server (AMD EPYC 4344P, Chromium headless with a software GPU); run the benchmar
 - Checked on Chromium (Linux, headless, software GPU), Edge (Windows 11) and Firefox 159 headless (no WebGL there: the
   non-3D parts). Not checked: Safari, phones. Browser processes used up to ~1.5 GB with the genome open (software GPU).
 
+## Data inside the page
+Binary data are embedded as raw bytes, not base64: the page is declared windows-1252 (one byte = one character) and
+only four byte values are escaped (00, 0D, 3C and the escape 01; `tools/inline.py`). Overhead 2.2 % instead of 33 %.
+
 ## Build (one command) and the expected sha256
 Pinned toolchain — any other version may produce other bytes:
 - Python 3.10 + numpy 2.2.6 · g++ (packer) · emscripten (emsdk) 7.0.0 · node 24.19.0
@@ -69,7 +78,7 @@ Pinned toolchain — any other version may produce other bytes:
 npm install    # three 0.170.0, esbuild 0.24.0
 ACEAPEX=<aceapex@8ae26bf> ZSTD=<zstd-1.5.7> LZ4=<lz4-1.10.0> bash build.sh    # writes TheLastArchive.html
 sha256sum TheLastArchive.html
-# expected: a4cdad1efa7aa9367473d0cdce0feb37774af9a55361af2f8d6ff9dc217c2b1c  (106 809 615 B)
+# expected: f6f64cac9f968021d2b8f5c5a42b8960cf9db75ca029dcdfc593fef682f9f982  (88 253 673 B)
 ```
 
 ## Credits and licenses

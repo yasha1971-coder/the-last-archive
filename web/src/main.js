@@ -9,14 +9,26 @@ import { measureDuel, measureStress, stressHtml, SCENES, verdictLine, measureCur
 import { Pool } from "./pool.js";
 import { Genome, GenomeMap, basesHtml, jumpHtml, scanHtml, prepHtml } from "./genome.js";
 import { DECODER_CSS } from "./archive.js";
+import { CrystalData, CrystalView, crystalHtml, allHtml, CRYSTAL_FOOT, crystalHw } from "./crystal.js";
 
 const S = Object.assign({ codec: "ACEAPEX", quality: "high", overloadFx: true, sens: 1, volume: 0.7 }, JSON.parse(localStorage.getItem("la2.settings") || "{}"));
 const save = () => localStorage.setItem("la2.settings", JSON.stringify(S));
 
+// Embedded data are raw bytes (tools/inline.py): the page is windows-1252, one byte = one character; the 32 characters of
+// 0x80-0x9F map to other code points, and 01 escapes 00 / 0D / 3C / 01 as 01, byte + 0x40.
+const W1252 = [0x20AC,0x81,0x201A,0x192,0x201E,0x2026,0x2020,0x2021,0x2C6,0x2030,0x160,0x2039,0x152,0x8D,0x17D,0x8F,0x90,0x2018,0x2019,0x201C,0x201D,0x2022,0x2013,0x2014,0x2DC,0x2122,0x161,0x203A,0x153,0x9D,0x17E,0x178];
+const BYTE = new Map(W1252.map((c, i) => [c, 0x80 + i]));
+function unraw(id) {
+  const s = document.getElementById(id).textContent, out = new Uint8Array(s.length); let o = 0;
+  for (let i = 0; i < s.length; i++) { let c = s.charCodeAt(i);
+    if (c > 0x7F && (c > 0xFF || c < 0xA0)) { const b = BYTE.get(c); if (b === undefined) throw new Error(`${id}: the page was not read as windows-1252 (character ${c})`); c = b; }
+    if (c === 1) c = s.charCodeAt(++i) - 0x40; out[o++] = c; }
+  return out.subarray(0, o);
+}
+
 async function boot() {
   const M = await LA2();
-  const b64 = document.getElementById("archive-data").textContent.trim();
-  const blob = new Uint8Array(await (await fetch("data:application/octet-stream;base64," + b64)).arrayBuffer());
+  const blob = unraw("archive-data");
   const A = new Archive(M, blob); let fx = null, game;
   try { fx = new FX(document.getElementById("view")); game = new Game(fx, A, S); }
   catch (e) {                                                                     // no WebGL2: the measurements still work, the 3D parts say why they do not
@@ -64,9 +76,7 @@ async function boot() {
   let genome = null, gmap = null, fullMs = 0, lastJump = null, scanRes = null, hl = null, auto = null;
   const gpos = document.getElementById("g-pos"), gwin = document.getElementById("g-win");
   async function getGenome() { if (!genome) { ui.set("g-out", "<p>Opening the chromosome archive…</p>"); await new Promise(r => setTimeout(r, 20));
-      const b64 = document.getElementById("chr1-data").textContent.trim(); if (!b64) throw new Error("this build has no chromosome inside");
-      let b; try { b = new Uint8Array(await (await fetch("data:application/octet-stream;base64," + b64)).arrayBuffer()); }
-      catch (e) { b = new Uint8Array(b64.length * 3 / 4); let o = 0; for (let i = 0; i < b64.length; i += 4 << 18) { const part = atob(b64.slice(i, i + (4 << 18))); for (let k = 0; k < part.length; k++) b[o++] = part.charCodeAt(k); } b = b.subarray(0, o); }   // fallback: decode in pieces
+      const b = unraw("chr1-data"); if (!b.length) throw new Error("this build has no chromosome inside");
       const g = new Genome(M, b); window.__LA2.genome = g;
       ui.set("g-out", `<p>Building the chromosome map: decoding all ${g.blocks.toLocaleString("en")} blocks once…</p>`); await new Promise(r => setTimeout(r, 30));
       window.__LA2.measuring = true; g.prep(); window.__LA2.measuring = false; ui.set("g-prep", prepHtml(g));
@@ -105,6 +115,22 @@ async function boot() {
   const openGenome = () => { ui.show("genome"); jump(); }; on("b-genome", openGenome); on("b-genome2", openGenome);
   on("g-full", async () => { stopAuto(); const g = await getGenome(); ui.set("g-out", "<p>Decoding all 254 MB…</p>"); await new Promise(r => setTimeout(r, 20)); window.__LA2.measuring = true; fullMs = g.full(); window.__LA2.measuring = false; window.__LA2.fullMs = fullMs; jump(); });
   for (const b of document.querySelectorAll("#genome .back")) b.addEventListener("click", () => { stopAuto(); if (gmap) gmap.stop(); });
+  let cd = null, cv = null;
+  async function getCrystal() { if (!cd) { ui.set("c-info", "<p>Opening the crystal: checking every block by sha256…</p>"); await new Promise(r => setTimeout(r, 20));
+      window.__LA2.measuring = true; cd = new CrystalData(M, A, unraw("route-data")); window.__LA2.measuring = false; window.__LA2.crystal = cd;
+      if (fx) { try { cv = new CrystalView(document.getElementById("c-view"), cd, (k) => crystalJump(k)); window.__LA2.crystalView = cv; } catch (e) { cv = null; } }
+      if (!cv) document.getElementById("c-view").style.display = "none";
+      ui.set("c-info", crystalHtml(cd, null)); ui.set("c-foot", CRYSTAL_FOOT + "<br>" + crystalHw()); } return cd; }
+  async function crystalJump(k) { const D = await getCrystal(); window.__LA2.measuring = true;
+    const aceUs = D.blockUs(k), zMs = D.routeMs(k); window.__LA2.measuring = false;
+    const F = Math.max(1, 900 / (aceUs / 1000)), zShow = zMs * F, capped = zShow > 14000;
+    const r = { k, aceUs, zMs, zDone: D.lastDone, F, capped }; window.__LA2.cjump = r; ui.set("c-info", crystalHtml(D, r)); if (cv) cv.play([k], 900, k, Math.min(14000, zShow)); }
+  on("b-crystal", async () => { ui.show("crystal"); await getCrystal(); if (cv) cv.start(); });
+  on("c-mid", async () => { const D = await getCrystal(); crystalJump(Math.floor(D.nb / 2)); });
+  on("c-last", async () => { const D = await getCrystal(); crystalJump(D.nb - 1); });
+  on("c-all", async () => { const D = await getCrystal(); window.__LA2.measuring = true; const aceMs = D.allAceMs(), zMs = D.routeMs(D.nb - 1); window.__LA2.measuring = false;
+    const a = { aceMs, zMs }; window.__LA2.call = a; ui.set("c-info", allHtml(D, a)); if (cv) { const ks = [...Array(D.nb).keys()]; cv.play(ks, 1600, D.nb - 1, Math.min(14000, 1600 * zMs / Math.max(0.01, aceMs / D.nb))); } });
+  for (const b of document.querySelectorAll("#crystal .back")) b.addEventListener("click", () => { if (cv) cv.stop(); });
   let pool = null;
   on("c-run", async () => {
     ui.set("c-out", "<p>Starting the workers…</p>"); await new Promise(r => setTimeout(r, 30));

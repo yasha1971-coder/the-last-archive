@@ -108,3 +108,13 @@ EMSCRIPTEN_KEEPALIVE double gx_scan(const char* mot, int m, uint32_t* out, int c
     }
     return total;
 }
+
+/* ---- CRYSTAL: the world as one zstd frame, decoded from the start up to a byte offset (the "route") ---- */
+static const uint8_t* R1; static size_t R1N; static ZSTD_DCtx* R1C; static uint8_t* R1B;
+EMSCRIPTEN_KEEPALIVE int zs1_open(const uint8_t* p, size_t n){ R1 = p; R1N = n; if (!R1C) R1C = ZSTD_createDCtx(); if (!R1B) R1B = malloc(1 << 20); return R1C && R1B ? 0 : -1; }
+EMSCRIPTEN_KEEPALIVE double zs1_stream(double upto){
+    if (!R1) return -1; ZSTD_DCtx_reset(R1C, ZSTD_reset_session_only); ZSTD_inBuffer in = { R1, R1N, 0 }; uint64_t u = (uint64_t)upto, done = 0;
+    while (done < u) { ZSTD_outBuffer out = { R1B, 1 << 20, 0 }; size_t r = ZSTD_decompressStream(R1C, &out, &in); if (ZSTD_isError(r)) return -1;
+        done += out.pos; if (!out.pos && in.pos == in.size) break; if (r == 0 && in.pos == in.size) break; }
+    return (double)done;
+}

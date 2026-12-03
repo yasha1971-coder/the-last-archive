@@ -22,5 +22,7 @@ if [ -n "${CHR1:-}" ]; then
   g++ -std=c++17 -O2 -march=native -DACEAPEX_ENV_TUNING -I"$ACEAPEX/src" -o build/ax_pack tools/ax_pack.cpp "$ACEAPEX/src/aceapex_api.cpp" -lpthread -lzstd
   LIT_CHUNK=65536 FSE_CHUNK=65536 ./build/ax_pack "$CHR1" build/out/chr1.aet 2 65536
 fi
-G=""; [ -f build/out/chr1.aet ] && G=build/out/chr1.aet                         # GENOME JUMP: the shipped chr1.aet (see README)
-python3 tools/inline.py web/index.html build/la2_wasm.js build/out/la2_data.bin build/game.js TheLastArchive.html $G
+gcc -O2 -I"$ACEAPEX/c" -I"$ZSTD/lib" -o build/zs1 tools/zs1.c "$ACEAPEX/c/aceapex_decode.c" build/libzstd157.a     # THE CRYSTAL: the world as one zstd frame
+./build/zs1 build/out/ax.bin build/out/world1.zst
+G=""; [ -f build/out/chr1.aet ] && G="--chr1 build/out/chr1.aet"                 # GENOME JUMP: the shipped chr1.aet (see README)
+python3 tools/inline.py web/index.html build/la2_wasm.js build/out/la2_data.bin build/game.js TheLastArchive.html $G --route build/out/world1.zst
